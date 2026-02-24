@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IMM Ngram Viewer — Investor's Monthly Manual, 1864–1930</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Georgia', 'Times New Roman', serif;
+    background: #faf7f0;
+    color: #2c2416;
+    min-height: 100vh;
+  }
+
+  .header {
+    background: linear-gradient(135deg, #3c2a14 0%, #5a3d1e 100%);
+    color: #f0e8d8;
+    padding: 28px 32px 22px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  }
+  .header h1 {
+    font-size: 1.5em;
+    font-weight: normal;
+    letter-spacing: 0.5px;
+  }
+  .header h1 em { font-style: italic; color: #dcc8a0; }
+  .header .subtitle {
+    font-size: 0.85em;
+    color: #b8a888;
+    margin-top: 4px;
+  }
+
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 24px 28px;
+  }
+
+  /* Search */
+  .search-area {
+    background: #fff;
+    border: 1px solid #d0c4a8;
+    border-radius: 6px;
+    padding: 20px 24px;
+    margin-bottom: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  .search-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: flex-end;
+  }
+  .search-group { flex: 1; min-width: 280px; }
+  .search-group label {
+    display: block;
+    font-size: 0.82em;
+    color: #7a6a50;
+    margin-bottom: 4px;
+  }
+  .search-group input[type="text"] {
+    width: 100%;
+    padding: 10px 14px;
+    font-size: 1.05em;
+    font-family: inherit;
+    border: 2px solid #c0b498;
+    border-radius: 4px;
+    background: #fffdf8;
+  }
+  .search-group input:focus {
+    outline: none;
+    border-color: #806040;
+  }
+  .options-row {
+    display: flex;
+    gap: 16px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+  }
+  .option-group label {
+    display: block;
+    font-size: 0.78em;
+    color: #7a6a50;
+    margin-bottom: 4px;
+  }
+  .option-group select, .option-group input[type="number"] {
+    padding: 8px 10px;
+    font-family: inherit;
+    font-size: 0.92em;
+    border: 1px solid #c0b498;
+    border-radius: 4px;
+  }
+  .btn {
+    padding: 10px 28px;
+    font-size: 1em;
+    font-family: inherit;
+    background: #604020;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn:hover { background: #483018; }
+  .btn:disabled { background: #a09080; cursor: wait; }
+
+  .help-text {
+    font-size: 0.8em;
+    color: #998877;
+    margin-top: 10px;
+    line-height: 1.5;
+  }
+
+  /* Chart */
+  .chart-area {
+    background: #fff;
+    border: 1px solid #d0c4a8;
+    border-radius: 6px;
+    padding: 20px 24px;
+    margin-bottom: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    min-height: 350px;
+    position: relative;
+  }
+  .chart-area canvas { max-height: 400px; }
+
+  .placeholder {
+    text-align: center;
+    color: #b8a888;
+    font-size: 1.05em;
+    padding: 80px 20px;
+    line-height: 1.8;
+  }
+  .placeholder code {
+    background: #f0ebe0;
+    padding: 2px 8px;
+    border-radius: 3px;
+    font-size: 0.95em;
+  }
+
+  .loading {
+    text-align: center;
+    color: #998877;
+    padding: 40px;
+    font-style: italic;
+  }
+
+  /* Stats table */
+  .stats-area {
+    background: #fff;
+    border: 1px solid #d0c4a8;
+    border-radius: 6px;
+    padding: 16px 24px;
+    margin-bottom: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    display: none;
+  }
+  .stats-area h3 {
+    font-size: 0.9em;
+    color: #7a6a50;
+    margin-bottom: 10px;
+  }
+  .stats-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85em;
+  }
+  .stats-table th {
+    text-align: left;
+    padding: 6px 10px;
+    border-bottom: 2px solid #d0c4a8;
+    color: #604020;
+    font-weight: normal;
+    font-variant: small-caps;
+    letter-spacing: 0.5px;
+  }
+  .stats-table td {
+    padding: 5px 10px;
+    border-bottom: 1px solid #e8e0d0;
+  }
+  .stats-table .term-cell {
+    font-weight: bold;
+    color: #2c2416;
+  }
+  .stats-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* Shareable link */
+  .share-area {
+    display: none;
+    background: #f5f0e5;
+    border: 1px solid #d8d0b8;
+    border-radius: 4px;
+    padding: 10px 16px;
+    margin-bottom: 20px;
+    font-size: 0.85em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .share-area input {
+    flex: 1;
+    padding: 6px 10px;
+    font-family: monospace;
+    font-size: 0.9em;
+    border: 1px solid #c0b498;
+    border-radius: 3px;
+    background: #fff;
+  }
+  .share-area button {
+    padding: 6px 14px;
+    font-size: 0.85em;
+    background: #806040;
+    color: #fff;
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .share-area { display: none; }
+  .share-area.visible { display: flex; }
+
+  /* Examples */
+  .examples {
+    margin-top: 6px;
+    font-size: 0.82em;
+    color: #998877;
+  }
+  .examples a {
+    color: #806040;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .examples a:hover { text-decoration: underline; }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    padding: 30px 20px;
+    font-size: 0.78em;
+    color: #a09880;
+    line-height: 1.7;
+    border-top: 1px solid #e0d8c8;
+    margin-top: 20px;
+  }
+  .footer a { color: #806040; }
+
+  /* Color palette for lines */
+  .legend-swatch {
+    display: inline-block;
+    width: 12px; height: 12px;
+    border-radius: 2px;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>IMM Ngram Viewer &mdash; <em>Investor's Monthly Manual</em>, 1864&ndash;1930</h1>
+  <div class="subtitle">Search 89 million words across 65 years of British financial history</div>
+</div>
+
+<div class="container">
+
+<div class="search-area">
+  <div class="search-row" style="margin-bottom: 12px;">
+    <div class="search-group">
+      <label>Search terms (comma-separated for comparison)</label>
+      <input type="text" id="query" placeholder='e.g. default, panic, crisis' autofocus>
+    </div>
+    <button class="btn" id="searchBtn" onclick="doSearch()">Chart</button>
+  </div>
+  <div class="options-row">
+    <div class="option-group">
+      <label>Y-axis</label>
+      <select id="mode">
+        <option value="pct">% of all words</option>
+        <option value="raw">Raw count</option>
+        <option value="per_page">Per page (avg)</option>
+      </select>
+    </div>
+    <div class="option-group">
+      <label>Smoothing</label>
+      <select id="smoothing">
+        <option value="0">None</option>
+        <option value="3" selected>3-year</option>
+        <option value="5">5-year</option>
+      </select>
+    </div>
+    <div class="option-group">
+      <label>From</label>
+      <input type="number" id="yearFrom" value="1864" min="1864" max="1930" style="width:70px">
+    </div>
+    <div class="option-group">
+      <label>To</label>
+      <input type="number" id="yearTo" value="1930" min="1864" max="1930" style="width:70px">
+    </div>
+    <div class="option-group">
+      <label>&nbsp;</label>
+      <label><input type="checkbox" id="caseSensitive"> Case-sensitive</label>
+    </div>
+  </div>
+  <div class="examples">
+    Try: <a onclick="setQuery('default, failure, embarrassment')">default, failure, embarrassment</a>
+    &middot; <a onclick="setQuery('panic, crisis, alarm')">panic, crisis, alarm</a>
+    &middot; <a onclick="setQuery('india, egypt, turkey')">india, egypt, turkey</a>
+    &middot; <a onclick="setQuery('railway, bank, mining')">railway, bank, mining</a>
+    &middot; <a onclick="setQuery('gold, silver')">gold, silver</a>
+    &middot; <a onclick="setQuery('american, colonial')">american, colonial</a>
+    &middot; <a onclick="setQuery('per cent')">per cent</a>
+  </div>
+</div>
+
+<div class="share-area" id="shareArea">
+  <span>Share:</span>
+  <input type="text" id="shareUrl" readonly>
+  <button onclick="copyShare()">Copy</button>
+</div>
+
+<div class="chart-area" id="chartArea">
+  <div class="placeholder" id="placeholder">
+    Enter one or more terms above to chart their frequency<br>
+    in the <em>Investor's Monthly Manual</em> (1864&ndash;1930).<br><br>
+    Separate terms with commas to compare: <code>default, failure</code><br>
+    Use quotes for phrases: <code>"sovereign debt"</code>
+  </div>
+  <canvas id="chart" style="display:none;"></canvas>
+</div>
+
+<div class="stats-area" id="statsArea">
+  <h3>Summary Statistics</h3>
+  <table class="stats-table" id="statsTable">
+    <thead>
+      <tr>
+        <th>Term</th>
+        <th class="num">Total occurrences</th>
+        <th class="num">Peak year</th>
+        <th class="num">Peak frequency</th>
+        <th class="num">Years with data</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</div>
+
+<div class="footer">
+  <strong>Investor's Monthly Manual Ngram Viewer</strong><br>
+  Corpus: 46,953 pages &middot; 88,965,481 words &middot; 781 monthly issues &middot; 1864&ndash;1930<br>
+  Source: Yale International Center for Finance &middot; HathiTrust Digital Library<br>
+  OCR: Tesseract via ocrmypdf &middot; Built with <a href="https://www.chartjs.org/">Chart.js</a><br><br>
+  William N. Goetzmann &middot; Yale School of Management
+</div>
+
+</div>
+
+<script>
+// ── Data cache ────────────────────────────────────────────
+const dataCache = {};  // letter -> {word: {year: count}}
+let meta = null;
+let chart = null;
+
+const COLORS = [
+  '#c04020', '#2060c0', '#20a060', '#c08020', '#8040c0',
+  '#20a0a0', '#c06080', '#608020', '#4060a0', '#a04080'
+];
+
+// ── Load metadata ─────────────────────────────────────────
+async function loadMeta() {
+  if (meta) return meta;
+  const resp = await fetch('data/meta.json');
+  meta = await resp.json();
+  return meta;
+}
+
+// ── Load a letter file ────────────────────────────────────
+async function loadLetter(letter) {
+  letter = letter.toLowerCase();
+  if (dataCache[letter]) return dataCache[letter];
+
+  const url = `data/${letter}.json.gz`;
+  try {
+    const resp = await fetch(url);
+    if (!resp.ok) return {};
+    // Try to decompress if the server doesn't do it automatically
+    const blob = await resp.blob();
+    let text;
+    try {
+      const ds = new DecompressionStream('gzip');
+      const decompressed = blob.stream().pipeThrough(ds);
+      text = await new Response(decompressed).text();
+    } catch(e) {
+      // Server may have already decompressed
+      text = await blob.text();
+    }
+    const data = JSON.parse(text);
+    dataCache[letter] = data;
+    return data;
+  } catch(e) {
+    console.error(`Failed to load ${url}:`, e);
+    return {};
+  }
+}
+
+// ── Look up a term ────────────────────────────────────────
+async function lookupTerm(term) {
+  term = term.trim().toLowerCase();
+  if (!term) return null;
+
+  const firstLetter = term[0];
+  const data = await loadLetter(firstLetter);
+
+  if (data[term]) {
+    return { term, counts: data[term] };
+  }
+  return null;
+}
+
+// ── Smoothing ─────────────────────────────────────────────
+function smooth(values, window) {
+  if (window <= 1) return values;
+  const half = Math.floor(window / 2);
+  return values.map((_, i) => {
+    let sum = 0, count = 0;
+    for (let j = i - half; j <= i + half; j++) {
+      if (j >= 0 && j < values.length && values[j] !== null) {
+        sum += values[j];
+        count++;
+      }
+    }
+    return count > 0 ? sum / count : null;
+  });
+}
+
+// ── Main search ───────────────────────────────────────────
+async function doSearch() {
+  const queryEl = document.getElementById('query');
+  const query = queryEl.value.trim();
+  if (!query) return;
+
+  const btn = document.getElementById('searchBtn');
+  btn.disabled = true;
+  btn.textContent = 'Loading...';
+
+  try {
+    await loadMeta();
+
+    const mode = document.getElementById('mode').value;
+    const smoothWindow = parseInt(document.getElementById('smoothing').value);
+    const yearFrom = parseInt(document.getElementById('yearFrom').value) || meta.min_year;
+    const yearTo = parseInt(document.getElementById('yearTo').value) || meta.max_year;
+
+    // Parse comma-separated terms
+    const terms = query.split(',').map(t => t.trim().toLowerCase()).filter(t => t);
+
+    // Look up each term
+    const results = [];
+    for (const term of terms) {
+      const result = await lookupTerm(term);
+      if (result) {
+        results.push(result);
+      } else {
+        results.push({ term, counts: {} });
+      }
+    }
+
+    // Filter years
+    const years = meta.years.filter(y => y >= yearFrom && y <= yearTo);
+
+    // Build datasets
+    const datasets = [];
+    const statsRows = [];
+
+    for (let i = 0; i < results.length; i++) {
+      const { term, counts } = results[i];
+      const color = COLORS[i % COLORS.length];
+
+      let values = years.map(y => {
+        const raw = counts[y] || 0;
+        if (mode === 'pct') {
+          const total = meta.year_totals[y] || 1;
+          return (raw / total) * 100;
+        } else if (mode === 'per_page') {
+          // Approximate pages per year from word count (avg ~200 words/page)
+          const total = meta.year_totals[y] || 1;
+          const pages = total / 200;
+          return raw / pages;
+        }
+        return raw;
+      });
+
+      // Apply smoothing
+      values = smooth(values, smoothWindow);
+
+      // Stats
+      const totalCount = Object.values(counts).reduce((a, b) => a + b, 0);
+      let peakYear = '-', peakVal = 0;
+      for (const [y, c] of Object.entries(counts)) {
+        const yr = parseInt(y);
+        if (yr >= yearFrom && yr <= yearTo && c > peakVal) {
+          peakVal = c;
+          peakYear = yr;
+        }
+      }
+      const yearsWithData = Object.keys(counts).filter(
+        y => parseInt(y) >= yearFrom && parseInt(y) <= yearTo
+      ).length;
+
+      statsRows.push({ term, totalCount, peakYear, peakVal, yearsWithData, color });
+
+      datasets.push({
+        label: term,
+        data: values,
+        borderColor: color,
+        backgroundColor: color + '18',
+        borderWidth: 2.5,
+        pointRadius: 0,
+        pointHoverRadius: 5,
+        tension: 0.15,
+        fill: results.length === 1,
+      });
+    }
+
+    // Render chart
+    renderChart(years, datasets, mode, smoothWindow);
+    renderStats(statsRows);
+    updateShareUrl();
+
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Chart';
+  }
+}
+
+// ── Render chart ──────────────────────────────────────────
+function renderChart(years, datasets, mode, smoothWindow) {
+  const canvas = document.getElementById('chart');
+  const placeholder = document.getElementById('placeholder');
+  placeholder.style.display = 'none';
+  canvas.style.display = 'block';
+
+  const yLabel = {
+    'pct': '% of all words',
+    'raw': 'Occurrences',
+    'per_page': 'Avg. per page',
+  }[mode] || '';
+
+  const smoothLabel = smoothWindow > 1 ? ` (${smoothWindow}-year smoothing)` : '';
+
+  if (chart) chart.destroy();
+
+  chart = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: years,
+      datasets: datasets,
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: {
+        mode: 'index',
+        intersect: false,
+      },
+      plugins: {
+        legend: {
+          position: 'top',
+          labels: {
+            font: { family: 'Georgia', size: 13 },
+            padding: 16,
+          },
+        },
+        tooltip: {
+          backgroundColor: '#2c2416ee',
+          titleFont: { family: 'Georgia' },
+          bodyFont: { family: 'Georgia' },
+          callbacks: {
+            label: function(ctx) {
+              const val = ctx.parsed.y;
+              if (mode === 'pct') return `${ctx.dataset.label}: ${val.toFixed(5)}%`;
+              if (mode === 'per_page') return `${ctx.dataset.label}: ${val.toFixed(2)} per page`;
+              return `${ctx.dataset.label}: ${Math.round(val)}`;
+            }
+          }
+        },
+      },
+      scales: {
+        x: {
+          title: {
+            display: true,
+            text: 'Year',
+            font: { family: 'Georgia', size: 13 },
+          },
+          ticks: {
+            font: { family: 'Georgia', size: 11 },
+            maxTicksLimit: 20,
+          },
+          grid: { color: '#e8e0d0' },
+        },
+        y: {
+          title: {
+            display: true,
+            text: yLabel + smoothLabel,
+            font: { family: 'Georgia', size: 13 },
+          },
+          ticks: {
+            font: { family: 'Georgia', size: 11 },
+          },
+          grid: { color: '#e8e0d0' },
+          beginAtZero: true,
+        },
+      },
+    },
+  });
+}
+
+// ── Stats table ───────────────────────────────────────────
+function renderStats(rows) {
+  const area = document.getElementById('statsArea');
+  const tbody = document.querySelector('#statsTable tbody');
+  tbody.innerHTML = '';
+
+  if (rows.length === 0) {
+    area.style.display = 'none';
+    return;
+  }
+
+  for (const r of rows) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="term-cell">
+        <span class="legend-swatch" style="background:${r.color}"></span>
+        ${r.term}
+      </td>
+      <td class="num">${r.totalCount.toLocaleString()}</td>
+      <td class="num">${r.peakYear}</td>
+      <td class="num">${r.peakVal.toLocaleString()}</td>
+      <td class="num">${r.yearsWithData}</td>
+    `;
+    tbody.appendChild(tr);
+  }
+
+  area.style.display = 'block';
+}
+
+// ── Share URL ─────────────────────────────────────────────
+function updateShareUrl() {
+  const params = new URLSearchParams();
+  params.set('q', document.getElementById('query').value);
+  params.set('mode', document.getElementById('mode').value);
+  params.set('smooth', document.getElementById('smoothing').value);
+  params.set('from', document.getElementById('yearFrom').value);
+  params.set('to', document.getElementById('yearTo').value);
+
+  const url = window.location.origin + window.location.pathname + '?' + params.toString();
+  document.getElementById('shareUrl').value = url;
+  document.getElementById('shareArea').classList.add('visible');
+
+  // Update browser URL without reload
+  history.replaceState(null, '', '?' + params.toString());
+}
+
+function copyShare() {
+  const input = document.getElementById('shareUrl');
+  input.select();
+  navigator.clipboard.writeText(input.value);
+}
+
+// ── Helpers ───────────────────────────────────────────────
+function setQuery(q) {
+  document.getElementById('query').value = q;
+  doSearch();
+}
+
+// ── Keyboard shortcut ─────────────────────────────────────
+document.getElementById('query').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') doSearch();
+});
+
+// ── Load from URL params on page load ─────────────────────
+window.addEventListener('load', function() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('q')) {
+    document.getElementById('query').value = params.get('q');
+    if (params.get('mode')) document.getElementById('mode').value = params.get('mode');
+    if (params.get('smooth')) document.getElementById('smoothing').value = params.get('smooth');
+    if (params.get('from')) document.getElementById('yearFrom').value = params.get('from');
+    if (params.get('to')) document.getElementById('yearTo').value = params.get('to');
+    doSearch();
+  }
+});
+</script>
+
+</body>
+</html>

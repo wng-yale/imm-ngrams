@@ -2,7 +2,7 @@
 
 An interactive tool for exploring word frequency trends in the **Investor's Monthly Manual** (1864–1930), the leading Victorian-era British financial publication.
 
-## [**Launch the Viewer →**](https://wgoetzmann.github.io/imm-ngrams/)
+## [**Launch the Viewer →**](https://wng-yale.github.io/imm-ngrams/)
 
 ## About the Corpus
 
